@@ -52,5 +52,64 @@ if ($method === 'GET' && isset($_GET['id'])) {
     exit;
 }
 
+// POST - Create a new product
+if ($method === 'POST') {
+
+    $input = json_decode(file_get_contents('php://input'), true);
+
+    if (!is_array($input)) {
+        $input = [];
+    }
+
+    $name = $input['name'] ?? '';
+    $price = $input['price'] ?? null;
+    $stock = array_key_exists('stock', $input) ? $input['stock'] : 0;
+
+    $errors = [];
+
+    // Validate name
+    if (!is_string($name) || trim($name) === '' || mb_strlen($name) > 100) {
+        $errors['name'] = 'Name must be between 1 and 100 characters';
+    }
+
+    // Validate price
+    if ((!is_int($price) && !is_float($price)) || !is_finite($price) || $price < 0) {
+        $errors['price'] = 'Price must be a non-negative number';
+    }
+
+    // Validate stock
+    if (!is_int($stock) || $stock < 0) {
+        $errors['stock'] = 'Stock must be a non-negative integer';
+    }
+
+    // Return validation errors
+    if (!empty($errors)) {
+        http_response_code(422);
+        echo json_encode([
+            'error' => 'validation',
+            'fields' => $errors
+        ]);
+        exit;
+    }
+
+    // Insert the new product
+    $stmt = $pdo->prepare(
+        "INSERT INTO products (name, price, stock) VALUES (?, ?, ?)"
+    );
+
+    $stmt->execute([trim($name), $price, $stock]);
+
+    $newId = $pdo->lastInsertId();
+
+    // Retrieve the new product
+    $stmt = $pdo->prepare("SELECT * FROM products WHERE id = ?");
+    $stmt->execute([$newId]);
+    $product = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    http_response_code(201);
+    echo json_encode($product);
+    exit;
+}
+
 http_response_code(501);
 echo json_encode(['error' => 'not implemented']);
