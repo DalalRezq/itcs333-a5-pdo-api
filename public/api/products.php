@@ -180,5 +180,30 @@ if ($method === 'PUT') {
     exit;
 }
 
+// DELETE - Delete a product
+if ($method === 'DELETE') {
+
+    $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT);
+
+    if ($id === false || $id <= 0) {
+        http_response_code(404);
+        echo json_encode(['error' => 'not found']);
+        exit;
+    }
+
+    $stmt = $pdo->prepare("DELETE FROM products WHERE id = ?");
+    $stmt->execute([$id]);
+
+    if ($stmt->rowCount() === 0) {
+        http_response_code(404);
+        echo json_encode(['error' => 'not found']);
+        exit;
+    }
+
+    http_response_code(200);
+    echo json_encode(['deleted' => true]);
+    exit;
+}
+
 http_response_code(501);
 echo json_encode(['error' => 'not implemented']);
